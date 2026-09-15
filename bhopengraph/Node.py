@@ -3,6 +3,7 @@
 # File name          : Node.py
 # Author             : Remi Gascou (@podalirius_)
 # Date created       : 12 Aug 2025
+from typing import Optional
 
 from bhopengraph.Properties import Properties
 
@@ -66,7 +67,7 @@ class Node(object):
     - https://bloodhound.specterops.io/opengraph/developer/graph-data
     """
 
-    def __init__(self, id: str, kinds: list = None, properties: Properties = None):
+    def __init__(self, id: str, kinds: Optional[list[str]] = None, properties: Optional[Properties] = None):
         """
         Initialize a Node.
 

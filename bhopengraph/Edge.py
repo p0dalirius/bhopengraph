@@ -5,6 +5,7 @@
 # Date created       : 12 Aug 2025
 
 import re
+from typing import Optional
 
 from bhopengraph.Properties import Properties, primitive_category
 
@@ -256,7 +257,7 @@ class Endpoint(object):
         match_by: str = MATCH_BY_ID,
         value: str = "",
         kind: str = "",
-        property_matchers: list = None,
+        property_matchers: Optional[list[PropertyMatcher]] = None,
     ):
         """
         Initialize an Endpoint.
@@ -328,7 +329,7 @@ class Endpoint(object):
             errors.append(f"Unsupported match_by '{self.match_by}'")
         return len(errors) == 0, errors
 
-    def to_dict(self) -> dict:
+    def to_dict(self) -> dict[str, object]:
         """
         Convert the endpoint to a dictionary for JSON serialization, matching the
         shape BloodHound expects for the endpoint's match strategy.
@@ -336,7 +337,7 @@ class Endpoint(object):
         Returns:
           - dict: Endpoint as a dictionary
         """
-        endpoint_dict = {"match_by": self.match_by}
+        endpoint_dict: dict[str, object] = {"match_by": self.match_by}
 
         if self.match_by == MATCH_BY_PROPERTY:
             endpoint_dict["property_matchers"] = [
@@ -427,7 +428,7 @@ class Edge(object):
         start_node: str,
         end_node: str,
         kind: str,
-        properties: Properties = None,
+        properties: Optional[Properties] = None,
         start_match_by: str = MATCH_BY_ID,
         end_match_by: str = MATCH_BY_ID,
     ):
@@ -463,7 +464,7 @@ class Edge(object):
         start: Endpoint,
         end: Endpoint,
         kind: str,
-        properties: Properties = None,
+        properties: Optional[Properties] = None,
     ) -> "Edge":
         """
         Create an Edge from explicit endpoints, allowing any match strategy for
@@ -483,7 +484,8 @@ class Edge(object):
         return obj
 
     def _init_common(
-        self, start: Endpoint, end: Endpoint, kind: str, properties: Properties
+        self, start: Endpoint, end: Endpoint, kind: str,
+        properties: Optional[Properties]
     ):
         kind_error = validate_kind(kind)
         if kind_error:
