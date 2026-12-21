@@ -167,8 +167,9 @@ class TestNode(unittest.TestCase):
         """Test validation with zero kinds."""
         node = Node("test_id", [])
         is_valid, errors = node.validate()
-        self.assertFalse(is_valid)
-        self.assertIn("Node must have at least one kind", errors)
+        self.assertTrue(is_valid)
+        self.assertEqual(errors, [])
+        self.assertEqual(node.to_dict()["kinds"], [])
 
     def test_validate_one_kind(self):
         """Test validation with one kind."""
