@@ -73,19 +73,19 @@ class TestOpenGraph(unittest.TestCase):
         self.assertTrue(result)
         self.assertEqual(len(self.graph.edges), 1)
 
-    def test_add_edge_start_node_not_exists(self):
-        """Test adding edge with non-existent start node."""
+    def test_add_edge_with_external_start(self):
+        """Test adding edge with external start node."""
         self.graph.add_node(self.node2)
         result = self.graph.add_edge(self.edge1)
-        self.assertFalse(result)
-        self.assertEqual(len(self.graph.edges), 0)
+        self.assertTrue(result)
+        self.assertEqual(len(self.graph.edges), 1)
 
-    def test_add_edge_end_node_not_exists(self):
-        """Test adding edge with non-existent end node."""
+    def test_add_edge_with_external_end(self):
+        """Test adding edge with external end node."""
         self.graph.add_node(self.node1)
         result = self.graph.add_edge(self.edge1)
-        self.assertFalse(result)
-        self.assertEqual(len(self.graph.edges), 0)
+        self.assertTrue(result)
+        self.assertEqual(len(self.graph.edges), 1)
 
     def test_add_edge_duplicate(self):
         """Test adding duplicate edge."""
@@ -320,26 +320,18 @@ class TestOpenGraph(unittest.TestCase):
         self.assertTrue(is_valid)
         self.assertEqual(errors, [])
 
-    def test_validate_graph_with_isolated_edge(self):
-        """Test validating graph with isolated edge."""
-        self.graph.add_edge_without_validation(self.edge1)
-        is_valid, errors = self.graph.validate_graph()
-        self.assertFalse(is_valid)
-        self.assertEqual(len(errors), 2)  # Both start and end nodes missing
-        self.assertTrue(
-            any("Start node 'node1' does not exist" in error for error in errors)
-        )
-        self.assertTrue(
-            any("End node 'node2' does not exist" in error for error in errors)
-        )
+    def test_validate_graph_with_external_endpoints(self):
+        self.assertTrue(self.graph.add_edge(self.edge1))
+        self.assertEqual(self.graph.validate_graph(), (True, []))
+        data = self.graph.export_to_dict()
+        self.assertEqual(data["graph"]["nodes"], [])
+        imported = OpenGraph()
+        self.assertTrue(imported.import_from_dict(data))
+        self.assertEqual(imported.validate_graph(), (True, []))
 
-    def test_validate_graph_with_isolated_node(self):
-        """Test validating graph with isolated node."""
+    def test_validate_graph_with_standalone_node(self):
         self.graph.add_node(self.node1)
-        is_valid, errors = self.graph.validate_graph()
-        self.assertFalse(is_valid)
-        self.assertEqual(len(errors), 1)  # Isolated node
-        self.assertTrue(any("Node 'node1' is isolated" in error for error in errors))
+        self.assertEqual(self.graph.validate_graph(), (True, []))
 
     def test_validate_graph_with_invalid_node(self):
         """Test validating graph with invalid node."""
