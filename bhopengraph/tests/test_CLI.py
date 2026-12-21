@@ -13,6 +13,7 @@ class TestValidationCLI(unittest.TestCase):
             cases = (
                 (None, False),
                 (b"{", False),
+                (b'{"graph":{"nodes":[],"edges":[{}]}}', False),
                 (b"\xff", False),
                 (b'{"graph":{"nodes":[],"edges":[]}}', True),
             )

@@ -193,13 +193,21 @@ class Node(object):
         Returns:
             - Node: Node instance or None if data is invalid
         """
+        if not isinstance(node_data, dict):
+            return None
         try:
-            if "id" not in node_data:
+            if "id" not in node_data or not isinstance(node_data.get("kinds"), list):
                 return None
 
             node_id = node_data["id"]
-            kinds = node_data.get("kinds", [])
+            kinds = node_data["kinds"]
             properties_data = node_data.get("properties", {})
+
+            if properties_data is not None and (
+                not isinstance(properties_data, dict)
+                or any(not isinstance(key, str) for key in properties_data)
+            ):
+                return None
 
             # Create Properties instance if properties data exists
             properties = None
@@ -208,7 +216,8 @@ class Node(object):
                 for key, value in properties_data.items():
                     properties[key] = value
 
-            return cls(node_id, kinds, properties)
+            node = cls(node_id, kinds, properties)
+            return node if node.validate()[0] else None
         except (KeyError, TypeError, ValueError):
             return None
 

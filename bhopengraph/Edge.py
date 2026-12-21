@@ -612,6 +612,8 @@ class Edge(object):
         Returns:
             - Edge: Edge instance or None if data is invalid
         """
+        if not isinstance(edge_data, dict):
+            return None
         try:
             if "kind" not in edge_data:
                 return None
@@ -625,6 +627,12 @@ class Edge(object):
             end = Endpoint.from_dict(edge_data["end"])
 
             properties_data = edge_data.get("properties", {})
+
+            if properties_data is not None and (
+                not isinstance(properties_data, dict)
+                or any(not isinstance(key, str) for key in properties_data)
+            ):
+                return None
 
             # Create Properties instance if properties data exists
             properties = None

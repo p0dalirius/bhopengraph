@@ -562,50 +562,51 @@ class OpenGraph(object):
 
     def import_from_dict(self, data: Dict) -> bool:
         """
-        Load graph data from a dictionary (typically from JSON).
+        Load a complete payload and merge its records into this graph.
 
-        The imported payload replaces the current source kind. A payload
-        without a source kind clears it.
-
-        Args:
-          - data (Dict): Dictionary containing graph data
-
-        Returns:
-          - bool: True if load was successful, False otherwise
+        Both graph arrays are required. If the payload is invalid, the graph
+        is left as it was. A successful import replaces the current source
+        kind, clearing it when the payload omits it.
         """
-        try:
-            if "graph" not in data:
-                return False
-
-            graph_data = data["graph"]
-            metadata = data.get("metadata", {})
-            if not isinstance(metadata, dict) or metadata.keys() - {"source_kind"}:
-                return False
-            source_kind = metadata.get("source_kind")
-            if not _is_valid_source_kind(source_kind):
-                return False
-
-            # Load nodes
-            if "nodes" in graph_data:
-                for node_data in graph_data["nodes"]:
-                    node = Node.from_dict(node_data)
-                    if node:
-                        self.nodes[node.id] = node
-
-            # Load edges
-            if "edges" in graph_data:
-                for edge_data in graph_data["edges"]:
-                    edge = Edge.from_dict(edge_data)
-                    if edge:
-                        edge_key = self._edge_key(edge)
-                        self.edges[edge_key] = edge
-
-            # Load metadata
-            self.source_kind = source_kind
-
-            return True
-        except (KeyError, TypeError, ValueError):
+        if not isinstance(data, dict):
             return False
+        graph_data = data.get("graph")
+        if not isinstance(graph_data, dict):
+            return False
+        node_records = graph_data.get("nodes")
+        edge_records = graph_data.get("edges")
+        if not isinstance(node_records, list) or not isinstance(edge_records, list):
+            return False
+
+        metadata = data.get("metadata", {})
+        if not isinstance(metadata, dict) or metadata.keys() - {"source_kind"}:
+            return False
+        source_kind = metadata.get("source_kind")
+        if not _is_valid_source_kind(source_kind):
+            return False
+
+        nodes = {}
+        for record in node_records:
+            node = Node.from_dict(record)
+            if node is None:
+                return False
+            nodes[node.id] = node
+
+        edges = {}
+        for record in edge_records:
+            edge = Edge.from_dict(record)
+            if edge is None:
+                return False
+            try:
+                edge_key = self._edge_key(edge)
+            except ValueError:
+                return False
+            edges[edge_key] = edge
+
+        self.nodes.update(nodes)
+        self.edges.update(edges)
+        self.source_kind = source_kind
+        return True
 
     # Other methods
 
