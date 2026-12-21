@@ -50,7 +50,7 @@ def parseArgs():
         dest="file",
         required=True,
         default=None,
-        help="OpenGraph JSON file to process",
+        help="OpenGraph JSON or ZIP file to validate",
     )
     mode_validate.add_argument(
         "--json",
@@ -177,7 +177,15 @@ def main():
 
     elif options.mode == "validate":
         graph = OpenGraph()
-        if graph.import_from_file(options.file):
+        if options.file.lower().endswith(".zip"):
+            try:
+                graph.load_zip(options.file)
+            except (OSError, ValueError) as error:
+                is_valid = False
+                validation_errors = [f"Could not load {options.file}: {error}"]
+            else:
+                is_valid, validation_errors = True, []
+        elif graph.import_from_file(options.file):
             is_valid, validation_errors = graph.validate_graph()
         else:
             is_valid = False

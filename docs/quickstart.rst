@@ -125,6 +125,23 @@ You can write the graph to a JSON file or get the JSON string directly:
    # Get the JSON string directly
    json_string = graph.export_json()
 
+ZIP Data Archives
+-----------------
+
+Export a single payload by passing a ``.zip`` path to
+``graph.export_to_file()``. To package several graphs, pass a mapping from
+flat JSON filenames to graphs.
+
+.. code-block:: python
+
+   OpenGraph.export_zip("graphs.zip", {"inventory.json": graph})
+   graphs = OpenGraph.load_zip("graphs.zip")
+   inventory = graphs["inventory.json"]
+
+``load_zip()`` preserves each member's source metadata and records.
+``import_from_file()`` can also load a ZIP into one graph when its members
+share a source kind and have distinct records.
+
 Next Steps
 ----------
 

@@ -5,7 +5,12 @@
 # Date created       : 12 Aug 2025
 
 import json
+import os
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from typing import Dict, List, Optional, Set
+from zipfile import ZIP_DEFLATED, BadZipFile, ZipFile
+from zlib import error as DecompressionError
 
 from bhopengraph.Edge import MATCH_BY_ID, Edge
 from bhopengraph.Node import Node
@@ -13,6 +18,15 @@ from bhopengraph.Node import Node
 
 def _is_valid_source_kind(value) -> bool:
     return value is None or isinstance(value, str)
+
+
+def _is_zip_payload_name(name: str) -> bool:
+    return (
+        isinstance(name, str)
+        and name.lower().endswith(".json")
+        and len(name) > len(".json")
+        and not any(character in name for character in ("/", "\\", "\x00"))
+    )
 
 
 class OpenGraph(object):
@@ -448,10 +462,13 @@ class OpenGraph(object):
         Returns:
           - tuple[bool, list[str]]: (is_valid, list_of_errors)
         """
-        errors = []
+        errors = self._validate_records()
         if not _is_valid_source_kind(self.source_kind):
             errors.append("metadata.source_kind must be a string or null")
+        return not errors, errors
 
+    def _validate_records(self) -> list[str]:
+        errors = []
         # Validate all nodes
         for node_id, node in self.nodes.items():
             is_node_valid, node_errors = node.validate()
@@ -468,7 +485,7 @@ class OpenGraph(object):
                         f"Edge {edge_key} ({edge.start_node}->{edge.end_node}): {error}"
                     )
 
-        return len(errors) == 0, errors
+        return errors
 
     # Export methods
 
@@ -503,7 +520,7 @@ class OpenGraph(object):
         self, filename: str, include_metadata: bool = True, indent: None | int = None
     ) -> bool:
         """
-        Export the graph to a JSON file.
+        Export the graph to a JSON file or a ZIP with one JSON member.
 
         Args:
           - filename (str): Name of the file to write
@@ -513,9 +530,43 @@ class OpenGraph(object):
           - bool: True if export was successful, False otherwise
         """
         try:
+            if os.fsdecode(filename).lower().endswith(".zip"):
+                return self.export_zip(
+                    filename, {"payload.json": self}, include_metadata, indent
+                )
             json_data = self.export_json(include_metadata, indent)
             with open(filename, "w") as f:
                 f.write(json_data)
+            return True
+        except (OSError, TypeError, ValueError):
+            return False
+
+    @staticmethod
+    def export_zip(
+        filename: str,
+        payloads: dict[str, "OpenGraph"],
+        include_metadata: bool = True,
+        indent: int | None = None,
+    ) -> bool:
+        """Write named OpenGraph payloads to a flat data ZIP archive."""
+        if not isinstance(payloads, dict) or not payloads:
+            return False
+        serialized = {}
+        try:
+            for name, graph in payloads.items():
+                if not _is_zip_payload_name(name) or not isinstance(graph, OpenGraph):
+                    return False
+                if graph._validate_records():
+                    return False
+                serialized[name] = graph.export_json(include_metadata, indent)
+
+            destination = Path(os.fsdecode(filename))
+            with TemporaryDirectory(dir=destination.parent) as directory:
+                staged = Path(directory) / "data.zip"
+                with ZipFile(staged, "w", compression=ZIP_DEFLATED) as archive:
+                    for name, payload in serialized.items():
+                        archive.writestr(name, payload)
+                staged.replace(destination)
             return True
         except (OSError, TypeError, ValueError):
             return False
@@ -543,21 +594,73 @@ class OpenGraph(object):
         """
         return self.import_from_dict(json.loads(json_data))
 
-    def import_from_file(self, filename: str) -> bool:
+    @classmethod
+    def load_zip(cls, filename: str) -> dict[str, "OpenGraph"]:
+        """Read a flat data ZIP as individual named graph payloads.
+
+        Invalid archives or members raise ValueError. File errors propagate.
         """
-        Load graph data from a JSON file.
+        payloads = {}
+        try:
+            with ZipFile(os.fsdecode(filename), "r") as archive:
+                for member in archive.infolist():
+                    name = member.orig_filename
+                    if not _is_zip_payload_name(name) or name in payloads:
+                        raise ValueError(
+                            f"Invalid or duplicate ZIP payload name: {name!r}"
+                        )
+                    graph = cls()
+                    with archive.open(member) as stream:
+                        try:
+                            data = json.load(stream)
+                        except ValueError as error:
+                            raise ValueError(
+                                f"Invalid JSON ZIP payload: {name!r}"
+                            ) from error
+                    if (
+                        not graph.import_from_dict(data)
+                        or not graph.validate_graph()[0]
+                    ):
+                        raise ValueError(f"Invalid OpenGraph ZIP payload: {name!r}")
+                    payloads[name] = graph
+        except (BadZipFile, RuntimeError, DecompressionError) as error:
+            raise ValueError(f"Could not read OpenGraph data ZIP: {error}") from error
+        if not payloads:
+            raise ValueError("An OpenGraph data ZIP requires at least one JSON payload")
+        return payloads
 
-        Args:
-          - filename (str): Name of the file to read
+    def import_from_file(self, filename: str) -> bool:
+        """Load a JSON file or merge compatible payloads from a data ZIP.
 
-        Returns:
-          - bool: True if load was successful, False otherwise
+        A ZIP can merge into one graph when all its members share a source
+        kind and have distinct node IDs and edge keys. Use load_zip to read
+        archives whose members have independent metadata or overlapping records.
         """
         try:
-            with open(filename, "r") as f:
+            if os.fsdecode(filename).lower().endswith(".zip"):
+                payloads = self.load_zip(filename)
+                sources = {graph.source_kind for graph in payloads.values()}
+                if len(sources) != 1:
+                    return False
+                nodes = {}
+                edges = {}
+                for graph in payloads.values():
+                    if (
+                        nodes.keys() & graph.nodes.keys()
+                        or edges.keys() & graph.edges.keys()
+                    ):
+                        return False
+                    nodes.update(graph.nodes)
+                    edges.update(graph.edges)
+                self.nodes.update(nodes)
+                self.edges.update(edges)
+                self.source_kind = sources.pop()
+                return True
+
+            with open(filename, "r", encoding="utf-8") as f:
                 data = json.load(f)
             return self.import_from_dict(data)
-        except (OSError, UnicodeDecodeError, json.JSONDecodeError):
+        except (OSError, ValueError):
             return False
 
     def import_from_dict(self, data: Dict) -> bool:
