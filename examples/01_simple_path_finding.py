@@ -91,7 +91,7 @@ def main():
     
     # Show all edges
     print(f"\nAll edges in the graph:")
-    for edge in graph.edges:
+    for edge in graph.edges.values():
         start_node = graph.get_node_by_id(edge.start_node)
         end_node = graph.get_node_by_id(edge.end_node)
         start_name = start_node.get_property('name', edge.start_node)

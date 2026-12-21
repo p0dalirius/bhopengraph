@@ -90,7 +90,7 @@ def main():
     # 3. Edge type distribution
     print(f"\n3. Edge Type Distribution:")
     edge_types = {}
-    for edge in graph.edges:
+    for edge in graph.edges.values():
         edge_types[edge.kind] = edge_types.get(edge.kind, 0) + 1
     
     for edge_type, count in sorted(edge_types.items()):

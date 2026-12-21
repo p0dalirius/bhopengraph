@@ -275,7 +275,7 @@ def demonstrate_graph_analysis(graph):
     # Edge type distribution
     print(f"\nEdge Type Distribution:")
     edge_types = {}
-    for edge in graph.edges:
+    for edge in graph.edges.values():
         edge_types[edge.kind] = edge_types.get(edge.kind, 0) + 1
     
     for edge_type, count in sorted(edge_types.items()):

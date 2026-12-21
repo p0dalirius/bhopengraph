@@ -42,21 +42,21 @@ Here's a minimal example that creates a simple graph with two nodes and one edge
    )
 
    # Add nodes to graph
-   graph.addNode(bob_node)
-   graph.addNode(alice_node)
+   graph.add_node(bob_node)
+   graph.add_node(alice_node)
 
    # Create edge: Bob knows Alice
    knows_edge = Edge(
-       start_node_id=alice_node.id,
-       end_node_id=bob_node.id,
+       start_node=bob_node.id,
+       end_node=alice_node.id,
        kind="Knows"
    )
 
    # Add edge to graph
-   graph.addEdge(knows_edge)
+   graph.add_edge(knows_edge)
 
    # Export to file
-   graph.exportToFile("minimal_example.json")
+   graph.export_to_file("minimal_example.json")
 
 This creates a JSON file that follows the BloodHound OpenGraph schema.
 
@@ -100,39 +100,38 @@ Edges define relationships between nodes:
 
    # Create an "AdminTo" relationship
    admin_edge = Edge(
-       start_node_id="USER001",
-       end_node_id="COMP001",
+       start_node="USER001",
+       end_node="COMP001",
        kind="AdminTo"
    )
 
    # Create a "MemberOf" relationship
    member_edge = Edge(
-       start_node_id="USER001",
-       end_node_id="ADMINS",
+       start_node="USER001",
+       end_node="ADMINS",
        kind="MemberOf"
    )
 
 Exporting Your Graph
 -------------------
 
-You can export your graph in different formats:
+You can write the graph to a JSON file or get the JSON string directly:
 
 .. code-block:: python
 
    # Export as JSON (default)
-   graph.exportToFile("my_graph.json")
+   graph.export_to_file("my_graph.json")
 
    # Export with custom formatting
-   graph.exportToFile("my_graph.json", indent=2)
+   graph.export_to_file("my_graph.json", indent=2)
 
    # Get the JSON string directly
-   json_string = graph.toJson()
+   json_string = graph.export_json()
 
 Next Steps
 ----------
 
 * Check out the :doc:`examples/index` for more complex examples
 * Read the :doc:`api/index` for detailed API documentation
-* Learn about :doc:`advanced_features` for more advanced usage
 
 The examples in the :doc:`examples/index` section provide more detailed scenarios and use cases.
