@@ -42,7 +42,6 @@ bob_node = Node(
     properties=Properties(
         displayname="bob",
         property="a",
-        objectid="123",
         name="BOB"
     )
 )
@@ -53,7 +52,6 @@ alice_node = Node(
     properties=Properties(
         displayname="alice",
         property="b",
-        objectid="234",
         name="ALICE"
     )
 )
@@ -91,7 +89,6 @@ This gives us the following [Minimal Working JSON](https://bloodhound.specterops
         "properties": {
           "displayname": "bob",
           "property": "a",
-          "objectid": "123",
           "name": "BOB"
         }
       },
@@ -104,7 +101,6 @@ This gives us the following [Minimal Working JSON](https://bloodhound.specterops
         "properties": {
           "displayname": "alice",
           "property": "b",
-          "objectid": "234",
           "name": "ALICE"
         }
       }

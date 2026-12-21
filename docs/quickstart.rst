@@ -25,7 +25,6 @@ Here's a minimal example that creates a simple graph with two nodes and one edge
        properties=Properties(
            displayname="bob",
            property="a",
-           objectid="123",
            name="BOB"
        )
    )
@@ -36,7 +35,6 @@ Here's a minimal example that creates a simple graph with two nodes and one edge
        properties=Properties(
            displayname="alice",
            property="b",
-           objectid="234",
            name="ALICE"
        )
    )
@@ -85,7 +83,6 @@ Nodes can have multiple types (kinds) and various properties:
        properties=Properties(
            displayname="DESKTOP-COMP001",
            name="DESKTOP-COMP001",
-           objectid="S-1-5-21-1234567890-1234567890-1234567890-1001",
            operatingsystem="Windows 10",
            primarygroup="DOMAIN COMPUTERS"
        )
