@@ -331,6 +331,53 @@ class TestEdgeWithEndpoints(unittest.TestCase):
         # Round-trips back to the same shape.
         self.assertEqual(edge.to_dict()["start"], edge_data["start"])
 
+    def test_property_matcher_rejects_nonprimitive_and_unknown_operator(self):
+        for matcher in (
+            PropertyMatcher("enabled", None),
+            PropertyMatcher("enabled", True, "contains"),
+        ):
+            with self.subTest(matcher=matcher):
+                self.assertFalse(matcher.validate()[0])
+                self.assertFalse(Endpoint.by_property([matcher]).validate()[0])
+
+    def test_endpoint_validation_rejects_incompatible_values(self):
+        matcher = PropertyMatcher("enabled", True)
+        for endpoint in (
+            Endpoint(kind=123, value="n"),
+            Endpoint(value="n", property_matchers=[matcher]),
+            Endpoint(match_by="property", value="n", property_matchers=[matcher]),
+        ):
+            with self.subTest(endpoint=endpoint):
+                self.assertFalse(endpoint.validate()[0])
+
+    def test_import_rejects_malformed_endpoints(self):
+        matcher = {"key": "enabled", "operator": "equals", "value": True}
+        for start in (
+            [],
+            {"value": "a", "kind": 123},
+            {"value": "a", "match_by": None},
+            {"value": "a", "property_matchers": []},
+            {"match_by": "property", "value": None, "property_matchers": [matcher]},
+            {
+                "match_by": "property",
+                "property_matchers": [{"key": "enabled", "value": True}],
+            },
+            {"match_by": "property", "property_matchers": [None]},
+        ):
+            with self.subTest(start=start):
+                data = {"start": start, "end": {"value": "b"}, "kind": "Related"}
+                self.assertIsNone(Edge.from_dict(data))
+        edge = Edge.from_dict(
+            {
+                "start": {"value": "a", "kind": "Example"},
+                "end": {"value": "b"},
+                "kind": "Related",
+            }
+        )
+        self.assertEqual(
+            edge.start.to_dict(), {"match_by": "id", "value": "a", "kind": "Example"}
+        )
+
     def test_equal_across_match_strategies(self):
         """Test that edges differing only in match strategy are not equal."""
         by_id = Edge("a", "b", "K")
