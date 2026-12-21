@@ -20,6 +20,7 @@ from .Edge import (
     Endpoint,
     PropertyMatcher,
 )
+from .ExtensionDefinition import ExtensionDefinition
 from .Node import Node
 from .OpenGraph import OpenGraph
 from .Properties import Properties
@@ -35,6 +36,7 @@ __all__ = [
     "Endpoint",
     "PropertyMatcher",
     "OpenGraph",
+    "ExtensionDefinition",
     "MATCH_BY_ID",
     "MATCH_BY_NAME",
     "MATCH_BY_PROPERTY",
