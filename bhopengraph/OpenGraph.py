@@ -59,23 +59,17 @@ class OpenGraph(object):
 
     def add_edge(self, edge: Edge) -> bool:
         """
-        Add an edge to the graph if it doesn't already exist and if the start and end nodes exist.
+        Add an edge to the graph if it doesn't already exist.
 
-        Only endpoints resolved by node id are checked against the local node
-        set; name- and property-matched endpoints are resolved by BloodHound at
-        ingestion time and cannot be validated here.
+        Endpoint nodes can be supplied by another payload or already exist in
+        BloodHound.
 
         Args:
           - edge (Edge): Edge to add
 
         Returns:
-          - bool: True if edge was added, False if an id-matched endpoint node doesn't exist
+          - bool: True if edge was added, False if it already exists
         """
-        if edge.start.match_by == MATCH_BY_ID and edge.start.value not in self.nodes:
-            return False
-        if edge.end.match_by == MATCH_BY_ID and edge.end.value not in self.nodes:
-            return False
-
         edge_key = self._edge_key(edge)
         if edge_key in self.edges:
             return False
@@ -445,12 +439,11 @@ class OpenGraph(object):
 
     def validate_graph(self) -> tuple[bool, list[str]]:
         """
-        Validate the graph for common issues including node and edge validation.
+        Validate the nodes and edges in an OpenGraph payload.
 
         Validates:
         - All nodes using their individual validate() methods
         - All edges using their individual validate() methods
-        - Graph structure issues (isolated nodes/edges)
 
         Returns:
           - tuple[bool, list[str]]: (is_valid, list_of_errors)
@@ -472,50 +465,6 @@ class OpenGraph(object):
                     errors.append(
                         f"Edge {edge_key} ({edge.start_node}->{edge.end_node}): {error}"
                     )
-
-        # Check for graph structure issues
-        # Pre-compute edge mappings for O(1) lookups
-        start_node_edges = {}
-        end_node_edges = {}
-
-        # Build edge mappings and check for isolated edges.
-        # Only id-matched endpoints reference local nodes; name- and
-        # property-matched endpoints are resolved by BloodHound at ingestion
-        # time and are not validated against the local node set.
-        for edge_key, edge in self.edges.items():
-            start_is_id = edge.start.match_by == MATCH_BY_ID
-            end_is_id = edge.end.match_by == MATCH_BY_ID
-
-            if start_is_id and edge.start_node not in self.nodes:
-                errors.append(
-                    f"Edge {edge_key} ({edge.start_node}->{edge.end_node}): Start node '{edge.start_node}' does not exist"
-                )
-            elif start_is_id:
-                # Build start node mapping
-                if edge.start_node not in start_node_edges:
-                    start_node_edges[edge.start_node] = []
-                start_node_edges[edge.start_node].append(edge)
-
-            if end_is_id and edge.end_node not in self.nodes:
-                errors.append(
-                    f"Edge {edge_key} ({edge.start_node}->{edge.end_node}): End node '{edge.end_node}' does not exist"
-                )
-            elif end_is_id:
-                # Build end node mapping
-                if edge.end_node not in end_node_edges:
-                    end_node_edges[edge.end_node] = []
-                end_node_edges[edge.end_node].append(edge)
-
-        # Check for isolated nodes using pre-computed mappings
-        for node_id in self.nodes:
-            # O(1) lookup instead of O(m) scan
-            has_outgoing = node_id in start_node_edges
-            has_incoming = node_id in end_node_edges
-
-            if not has_outgoing and not has_incoming:
-                errors.append(
-                    f"Node '{node_id}' is isolated (no incoming or outgoing edges)"
-                )
 
         return len(errors) == 0, errors
 
