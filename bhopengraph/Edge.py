@@ -56,7 +56,7 @@ def validate_kind(kind: str):
         return "Edge kind cannot be empty"
     if not isinstance(kind, str):
         return "Edge kind must be a string"
-    if not EDGE_KIND_PATTERN.match(kind):
+    if not EDGE_KIND_PATTERN.fullmatch(kind):
         return f"Edge kind '{kind}' must match {EDGE_KIND_PATTERN.pattern}"
     if kind[: len(RESERVED_KIND_PREFIX)].lower() == RESERVED_KIND_PREFIX:
         return f"Edge kind '{kind}' must not use the reserved '{RESERVED_KIND_PREFIX}' prefix"

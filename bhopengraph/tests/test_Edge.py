@@ -339,6 +339,16 @@ class TestEdgeWithEndpoints(unittest.TestCase):
         )
         self.assertNotEqual(by_id, by_name)
 
+    def test_kind_with_trailing_newline_is_invalid(self):
+        with self.assertRaisesRegex(ValueError, "Edge kind"):
+            Edge("a", "b", "Related\n")
+        edge = Edge("a", "b", "Related_1")
+        self.assertEqual(edge.validate(), (True, []))
+        edge.kind = "Related\n"
+        valid, errors = edge.validate()
+        self.assertFalse(valid)
+        self.assertTrue(any("Edge kind" in error for error in errors))
+
     def test_invalid_property_endpoint_raises(self):
         """Test that an edge with an invalid property endpoint raises."""
         with self.assertRaises(ValueError):
