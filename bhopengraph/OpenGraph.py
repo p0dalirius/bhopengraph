@@ -11,6 +11,10 @@ from bhopengraph.Edge import MATCH_BY_ID, Edge
 from bhopengraph.Node import Node
 
 
+def _is_valid_source_kind(value) -> bool:
+    return value is None or isinstance(value, str)
+
+
 class OpenGraph(object):
     """
     OpenGraph class for managing a graph structure compatible with BloodHound OpenGraph.
@@ -445,6 +449,8 @@ class OpenGraph(object):
           - tuple[bool, list[str]]: (is_valid, list_of_errors)
         """
         errors = []
+        if not _is_valid_source_kind(self.source_kind):
+            errors.append("metadata.source_kind must be a string or null")
 
         # Validate all nodes
         for node_id, node in self.nodes.items():
@@ -485,8 +491,11 @@ class OpenGraph(object):
             }
         }
 
-        if include_metadata and self.source_kind:
-            graph_data["metadata"] = {"source_kind": self.source_kind}
+        if include_metadata:
+            if not _is_valid_source_kind(self.source_kind):
+                raise ValueError("metadata.source_kind must be a string or null")
+            if self.source_kind is not None:
+                graph_data["metadata"] = {"source_kind": self.source_kind}
 
         return json.dumps(graph_data, indent=indent, allow_nan=False)
 
@@ -515,15 +524,15 @@ class OpenGraph(object):
         """
         Export the graph to a dictionary.
         """
+        if not _is_valid_source_kind(self.source_kind):
+            raise ValueError("metadata.source_kind must be a string or null")
 
         return {
             "graph": {
                 "nodes": [node.to_dict() for node in self.nodes.values()],
                 "edges": [edge.to_dict() for edge in self.edges.values()],
             },
-            "metadata": {
-                "source_kind": (self.source_kind if self.source_kind else None)
-            },
+            "metadata": {"source_kind": self.source_kind},
         }
 
     # Import methods
@@ -570,7 +579,10 @@ class OpenGraph(object):
 
             graph_data = data["graph"]
             metadata = data.get("metadata", {})
-            if not isinstance(metadata, dict):
+            if not isinstance(metadata, dict) or metadata.keys() - {"source_kind"}:
+                return False
+            source_kind = metadata.get("source_kind")
+            if not _is_valid_source_kind(source_kind):
                 return False
 
             # Load nodes
@@ -589,7 +601,7 @@ class OpenGraph(object):
                         self.edges[edge_key] = edge
 
             # Load metadata
-            self.source_kind = metadata.get("source_kind")
+            self.source_kind = source_kind
 
             return True
         except (KeyError, TypeError, ValueError):

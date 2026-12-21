@@ -544,6 +544,47 @@ class TestOpenGraph(unittest.TestCase):
         self.assertEqual(self.graph.get_edge_count(), 1)
         self.assertEqual(self.graph.get_isolated_edges_count(), 1)
 
+    def test_import_rejects_malformed_metadata_before_loading_records(self):
+        for metadata in (None, [], {"extra": True}, {"source_kind": 123}):
+            with self.subTest(metadata=metadata):
+                graph = OpenGraph("Previous")
+                payload = {
+                    "graph": {"nodes": [{"id": "n", "kinds": []}], "edges": []},
+                    "metadata": metadata,
+                }
+                self.assertFalse(graph.import_from_dict(payload))
+                self.assertEqual(graph.nodes, {})
+                self.assertEqual(graph.source_kind, "Previous")
+
+    def test_metadata_source_kind_export_validation(self):
+        graph = OpenGraph(123)
+        self.assertFalse(graph.validate_graph()[0])
+        with self.assertRaisesRegex(ValueError, "metadata.source_kind"):
+            graph.export_json()
+        with self.assertRaisesRegex(ValueError, "metadata.source_kind"):
+            graph.export_to_dict()
+        self.assertNotIn(
+            "metadata", json.loads(graph.export_json(include_metadata=False))
+        )
+
+    def test_import_valid_metadata_values(self):
+        for metadata in ({}, {"source_kind": None}, {"source_kind": ""}):
+            with self.subTest(metadata=metadata):
+                graph = OpenGraph("Previous")
+                self.assertTrue(
+                    graph.import_from_dict(
+                        {"graph": {"nodes": [], "edges": []}, "metadata": metadata}
+                    )
+                )
+                self.assertEqual(graph.source_kind, metadata.get("source_kind"))
+                self.assertEqual(
+                    graph.export_to_dict()["metadata"]["source_kind"], graph.source_kind
+                )
+                if graph.source_kind == "":
+                    self.assertEqual(
+                        json.loads(graph.export_json())["metadata"], metadata
+                    )
+
     def test_import_from_dict_with_metadata(self):
         """Test importing graph with metadata."""
         test_data = {
