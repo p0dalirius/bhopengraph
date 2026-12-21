@@ -113,7 +113,7 @@ def main():
     
     # Demonstrate edge properties
     print(f"\nEdge Properties:")
-    for edge in graph.edges[:3]:  # Show first 3 edges
+    for edge in list(graph.edges.values())[:3]:  # Show first 3 edges
         start_node = graph.get_node_by_id(edge.start_node)
         end_node = graph.get_node_by_id(edge.end_node)
         start_name = start_node.get_property('name', edge.start_node)
