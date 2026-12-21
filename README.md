@@ -165,3 +165,39 @@ Pull requests are welcome. Feel free to open an issue if you want to add other f
 - [BloodHound OpenGraph Schema](https://bloodhound.specterops.io/opengraph/schema)
 - [BloodHound OpenGraph API](https://bloodhound.specterops.io/opengraph/api)
 - [BloodHound OpenGraph Custom Icons](https://bloodhound.specterops.io/opengraph/custom-icons)
+
+### Structured OpenGraph
+
+Use `ExtensionDefinition` to author the definition JSON installed in BloodHound
+and validate an `OpenGraph` payload against it.
+
+```python
+from bhopengraph import Edge, ExtensionDefinition, Node, OpenGraph
+
+definition = ExtensionDefinition(
+    schema={
+        "name": "ExampleInventory",
+        "display_name": "Example inventory",
+        "namespace": "Example",
+        "version": "v1.0.0",
+    },
+    node_kinds=[{"name": "Example_Asset", "display_name": "Asset"}],
+    relationship_kinds=[{"name": "Example_Contains"}],
+)
+graph = OpenGraph()
+graph.add_node(Node("rack-42", ["Example_Asset"]))
+graph.add_node(Node("shelf-3", ["Example_Asset"]))
+graph.add_edge(Edge("rack-42", "shelf-3", "Example_Contains"))
+
+valid, errors = definition.validate_graph(graph)
+if not valid:
+    raise ValueError(errors)
+definition_json = definition.export_json(indent=2)
+payload_json = graph.export_json(indent=2)
+```
+
+For Enterprise payloads containing their environment nodes, pass
+`enterprise=True` to `definition.validate_graph()` to check environment links.
+The definition validator checks metadata, kind declarations, and environment
+references. It preserves optional entity panel content and relationship
+findings with basic container checks.
