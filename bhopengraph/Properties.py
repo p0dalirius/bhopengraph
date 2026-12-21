@@ -17,7 +17,7 @@ PROPERTIES_SCHEMA = {
 }
 
 
-def primitive_category(value) -> str:
+def primitive_category(value: object) -> str:
     """
     Classify a value into one of the OpenGraph primitive categories.
 
@@ -149,7 +149,8 @@ class Properties(object):
 
         return len(errors) == 0, errors
 
-    def is_valid_property_value(self, value) -> bool:
+    @staticmethod
+    def is_valid_property_value(value: object) -> bool:
         """
         Validate a single property value according to OpenGraph schema rules.
 

@@ -26,7 +26,7 @@ class OpenGraph(object):
     - https://bloodhound.specterops.io/opengraph/best-practices
     """
 
-    def __init__(self, source_kind: str = None):
+    def __init__(self, source_kind: Optional[str] = None):
         """
         Initialize an OpenGraph.
 
@@ -475,8 +475,8 @@ class OpenGraph(object):
 
         # Check for graph structure issues
         # Pre-compute edge mappings for O(1) lookups
-        start_node_edges = {}
-        end_node_edges = {}
+        start_node_edges: dict[str, list[Edge]] = {}
+        end_node_edges: dict[str, list[Edge]] = {}
 
         # Build edge mappings and check for isolated edges.
         # Only id-matched endpoints reference local nodes; name- and
@@ -533,15 +533,7 @@ class OpenGraph(object):
         Returns:
           - str: JSON string representation of the graph
         """
-        graph_data = {
-            "graph": {
-                "nodes": [node.to_dict() for node in self.nodes.values()],
-                "edges": [edge.to_dict() for edge in self.edges.values()],
-            }
-        }
-
-        if include_metadata and self.source_kind:
-            graph_data["metadata"] = {"source_kind": self.source_kind}
+        graph_data = self.export_to_dict()
 
         return json.dumps(graph_data, indent=indent, allow_nan=False)
 
