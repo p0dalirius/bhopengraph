@@ -68,71 +68,48 @@ EDGE_SCHEMA = {
     "title": "Generic Ingest Edge",
     "description": "Defines an edge between two nodes in a generic graph ingestion system. Each edge specifies a start and end node, resolved either by unique identifier (id), by name, or dynamically through property matchers. A kind is required to indicate the relationship type. Optional properties may include custom attributes. You may optionally constrain the start or end node to a specific kind using the kind field inside each reference.",
     "type": "object",
+    "$defs": {
+        "endpoint": {
+            "type": "object",
+            "properties": {
+                "match_by": {
+                    "type": "string",
+                    "enum": list(MATCH_BY_STRATEGIES),
+                    "default": MATCH_BY_ID,
+                },
+                "value": {"type": "string", "minLength": 1},
+                "property_matchers": {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "key": {"type": "string", "minLength": 1},
+                            "operator": {"enum": ["equals"]},
+                            "value": {"type": ["string", "number", "boolean"]},
+                        },
+                        "required": ["key", "operator", "value"],
+                    },
+                },
+                "kind": {"type": "string"},
+            },
+            "if": {
+                "properties": {"match_by": {"const": MATCH_BY_PROPERTY}},
+                "required": ["match_by"],
+            },
+            "then": {
+                "required": ["property_matchers"],
+                "not": {"required": ["value"]},
+            },
+            "else": {
+                "required": ["value"],
+                "not": {"required": ["property_matchers"]},
+            },
+        },
+    },
     "properties": {
-        "start": {
-            "type": "object",
-            "properties": {
-                "match_by": {
-                    "type": "string",
-                    "enum": ["id", "name", "property"],
-                    "default": "id",
-                    "description": "How to resolve the start node: by its unique object ID, by its name property, or dynamically by property matchers.",
-                },
-                "value": {
-                    "type": "string",
-                    "description": "The value used for matching — either an object ID or a name, depending on match_by. Absent when match_by is 'property'.",
-                },
-                "property_matchers": {
-                    "type": "array",
-                    "description": "Property match criteria, used when match_by is 'property'. Matchers are AND-combined.",
-                    "items": {
-                        "type": "object",
-                        "properties": {
-                            "key": {"type": "string"},
-                            "operator": {"type": "string"},
-                            "value": {},
-                        },
-                        "required": ["key"],
-                    },
-                },
-                "kind": {
-                    "type": "string",
-                    "description": "Optional kind filter; the referenced node must have this kind.",
-                },
-            },
-        },
-        "end": {
-            "type": "object",
-            "properties": {
-                "match_by": {
-                    "type": "string",
-                    "enum": ["id", "name", "property"],
-                    "default": "id",
-                    "description": "How to resolve the end node: by its unique object ID, by its name property, or dynamically by property matchers.",
-                },
-                "value": {
-                    "type": "string",
-                    "description": "The value used for matching — either an object ID or a name, depending on match_by. Absent when match_by is 'property'.",
-                },
-                "property_matchers": {
-                    "type": "array",
-                    "description": "Property match criteria, used when match_by is 'property'. Matchers are AND-combined.",
-                    "items": {
-                        "type": "object",
-                        "properties": {
-                            "key": {"type": "string"},
-                            "operator": {"type": "string"},
-                            "value": {},
-                        },
-                        "required": ["key"],
-                    },
-                },
-                "kind": {
-                    "type": "string",
-                    "description": "Optional kind filter; the referenced node must have this kind.",
-                },
-            },
-        },
+        "start": {"$ref": "#/$defs/endpoint"},
+        "end": {"$ref": "#/$defs/endpoint"},
         "kind": {"type": "string"},
         "properties": {
             "type": ["object", "null"],
@@ -209,7 +186,9 @@ class PropertyMatcher(object):
             errors.append("Property matcher requires a non-empty key")
         elif not isinstance(self.key, str):
             errors.append("Property matcher key must be a string")
-        if self.value is not None and primitive_category(self.value) == "":
+        if self.operator != "equals":
+            errors.append("Property matcher operator must be 'equals'")
+        if primitive_category(self.value) == "":
             errors.append("Property matcher value must be a primitive")
         return len(errors) == 0, errors
 
@@ -270,10 +249,12 @@ class Endpoint(object):
           - kind (str): Optional kind filter
           - property_matchers (list): PropertyMatcher list (for "property")
         """
-        self.match_by = match_by or MATCH_BY_ID
-        self.value = value or ""
-        self.kind = kind or ""
-        self.property_matchers = list(property_matchers) if property_matchers else []
+        self.match_by = match_by
+        self.value = value
+        self.kind = kind
+        self.property_matchers = (
+            list(property_matchers) if property_matchers is not None else []
+        )
 
     @classmethod
     def by_id(cls, value: str) -> "Endpoint":
@@ -305,7 +286,17 @@ class Endpoint(object):
           - tuple[bool, list[str]]: (is_valid, list_of_errors)
         """
         errors = []
+        if not isinstance(self.kind, str):
+            errors.append("Endpoint kind must be a string")
+        if not isinstance(self.property_matchers, list):
+            errors.append("Endpoint property matchers must be a list")
+            return False, errors
+
         if self.match_by in (MATCH_BY_ID, MATCH_BY_NAME):
+            if self.property_matchers:
+                errors.append(
+                    f"Endpoint with match_by '{self.match_by}' cannot use property matchers"
+                )
             if not self.value:
                 errors.append(
                     f"Endpoint with match_by '{self.match_by}' requires a non-empty value"
@@ -313,6 +304,8 @@ class Endpoint(object):
             elif not isinstance(self.value, str):
                 errors.append("Endpoint value must be a string")
         elif self.match_by == MATCH_BY_PROPERTY:
+            if self.value != "":
+                errors.append("Endpoint with match_by 'property' cannot use a value")
             if not self.property_matchers:
                 errors.append(
                     "Endpoint with match_by 'property' requires at least one property matcher"
@@ -363,22 +356,41 @@ class Endpoint(object):
         Returns:
           - Endpoint: Endpoint instance
         """
-        match_by = data.get("match_by") or MATCH_BY_ID
+        if not isinstance(data, dict):
+            raise ValueError("Endpoint must be an object")
+
+        match_by = data.get("match_by", MATCH_BY_ID)
         kind = data.get("kind", "")
-
         if match_by == MATCH_BY_PROPERTY:
+            if "value" in data:
+                raise ValueError("Property-matched endpoint cannot contain value")
+            matcher_data = data.get("property_matchers")
+            if not isinstance(matcher_data, list):
+                raise ValueError("Endpoint property_matchers must be an array")
             matchers = []
-            for matcher_data in data.get("property_matchers", []):
-                matchers.append(
-                    PropertyMatcher(
-                        key=matcher_data.get("key"),
-                        value=matcher_data.get("value"),
-                        operator=matcher_data.get("operator", "equals"),
+            for item in matcher_data:
+                if (
+                    not isinstance(item, dict)
+                    or not {"key", "operator", "value"} <= item.keys()
+                ):
+                    raise ValueError(
+                        "Property matcher requires key, operator, and value"
                     )
+                matchers.append(
+                    PropertyMatcher(item["key"], item["value"], item["operator"])
                 )
-            return cls.by_property(matchers, kind)
+            endpoint = cls.by_property(matchers, kind)
+        else:
+            if "property_matchers" in data:
+                raise ValueError(
+                    "Only property-matched endpoints can contain property_matchers"
+                )
+            endpoint = cls(match_by=match_by, value=data.get("value", ""), kind=kind)
 
-        return cls(match_by=match_by, value=data.get("value", ""), kind=kind)
+        valid, errors = endpoint.validate()
+        if not valid:
+            raise ValueError("; ".join(errors))
+        return endpoint
 
     def signature(self) -> tuple:
         """
