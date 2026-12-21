@@ -176,49 +176,23 @@ def main():
             return
 
     elif options.mode == "validate":
-        if os.path.exists(options.file):
-            logger.debug(
-                f"[+] Loading OpenGraph data from {options.file} (size %s)"
-                % filesize_string(os.path.getsize(options.file))
-            )
-            graph = OpenGraph()
-            graph.import_from_file(options.file)
-            logger.debug("  └── OpenGraph successfully loaded")
-
-            # Validate the graph
-            logger.log("[+] OpenGraph validation ...")
+        graph = OpenGraph()
+        if graph.import_from_file(options.file):
             is_valid, validation_errors = graph.validate_graph()
-
-            if options.json:
-                result = {"valid": is_valid, "errors": validation_errors}
-                print(json.dumps(result, indent=4))
-            else:
-                if not is_valid:
-                    total_errors = len(validation_errors)
-                    logger.log(f"  └── ❌ Validation errors: ({total_errors})")
-
-                    k = 0
-                    for error in validation_errors:
-                        k += 1
-                        if k == len(validation_errors):
-                            logger.log(f"  │   └── {error}")
-                        else:
-                            logger.log(f"  │   ├── {error}")
-                    logger.log("  └──")
-                else:
-                    logger.log("  │   └── ✅ No validation errors")
-                    logger.log("  └──")
-
         else:
-            if options.json:
-                print(
-                    json.dumps(
-                        {"error": f"File {options.file} does not exist"}, indent=4
-                    )
-                )
-            else:
-                logger.error(f"File {options.file} does not exist")
-            return
+            is_valid = False
+            validation_errors = [f"Could not load OpenGraph data from {options.file}"]
+
+        if options.json:
+            print(
+                json.dumps({"valid": is_valid, "errors": validation_errors}, indent=4)
+            )
+        elif is_valid:
+            logger.log("[+] OpenGraph validation passed")
+        else:
+            for error in validation_errors:
+                logger.error(error)
+        return 0 if is_valid else 1
 
     elif options.mode == "showpaths":
         if os.path.exists(options.file):
@@ -243,4 +217,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())
