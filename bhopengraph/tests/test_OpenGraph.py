@@ -182,7 +182,10 @@ class TestOpenGraph(unittest.TestCase):
         result = self.graph.add_node(self.node1)
         self.assertTrue(result)
         self.assertEqual(len(self.graph.nodes), 1)
-        self.assertIn("TestSource", self.node1.kinds)
+        self.assertEqual(self.node1.kinds, ["User"])
+        payload = json.loads(self.graph.export_json(include_metadata=False))
+        self.assertNotIn("metadata", payload)
+        self.assertEqual(payload["graph"]["nodes"][0]["kinds"], ["User"])
 
     def test_add_node_duplicate_id(self):
         """Test adding node with duplicate ID."""
@@ -552,11 +555,11 @@ class TestOpenGraph(unittest.TestCase):
         test_data = {"graph": {"nodes": []}}
 
         self.graph.clear()
-        self.graph.source_kind = None  # Clear the source_kind from setUp
         result = self.graph.import_from_dict(test_data)
 
         self.assertTrue(result)
         self.assertIsNone(self.graph.source_kind)
+        self.assertNotIn("metadata", json.loads(self.graph.export_json()))
 
     def test_import_from_dict_malformed_node_data(self):
         """Test importing graph with malformed node data."""
