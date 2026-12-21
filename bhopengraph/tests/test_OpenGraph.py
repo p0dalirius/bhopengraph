@@ -505,13 +505,14 @@ class TestOpenGraph(unittest.TestCase):
         """Test importing graph with only nodes (no edges)."""
         test_data = {
             "graph": {
+                "edges": [],
                 "nodes": [
                     {
                         "id": "test_node1",
                         "kinds": ["User"],
                         "properties": {"name": "Test User 1"},
                     }
-                ]
+                ],
             }
         }
 
@@ -526,13 +527,14 @@ class TestOpenGraph(unittest.TestCase):
         """Test importing graph with only edges (no nodes)."""
         test_data = {
             "graph": {
+                "nodes": [],
                 "edges": [
                     {
                         "kind": "OWNS",
                         "start": {"value": "test_node1", "match_by": "id"},
                         "end": {"value": "test_node2", "match_by": "id"},
                     }
-                ]
+                ],
             }
         }
 
@@ -588,7 +590,7 @@ class TestOpenGraph(unittest.TestCase):
     def test_import_from_dict_with_metadata(self):
         """Test importing graph with metadata."""
         test_data = {
-            "graph": {"nodes": []},
+            "graph": {"nodes": [], "edges": []},
             "metadata": {"source_kind": "NewSourceKind"},
         }
 
@@ -600,7 +602,7 @@ class TestOpenGraph(unittest.TestCase):
 
     def test_import_from_dict_without_metadata(self):
         """Test importing graph without metadata."""
-        test_data = {"graph": {"nodes": []}}
+        test_data = {"graph": {"nodes": [], "edges": []}}
 
         self.graph.clear()
         result = self.graph.import_from_dict(test_data)
@@ -609,56 +611,49 @@ class TestOpenGraph(unittest.TestCase):
         self.assertIsNone(self.graph.source_kind)
         self.assertNotIn("metadata", json.loads(self.graph.export_json()))
 
-    def test_import_from_dict_malformed_node_data(self):
-        """Test importing graph with malformed node data."""
-        test_data = {
-            "graph": {
-                "nodes": [
-                    {
-                        "id": "test_node1",
-                        "kinds": ["User"],
-                        "properties": {"name": "Test User 1"},
-                    },
-                    {"invalid_key": "invalid_value"},  # Malformed node
-                ]
-            }
-        }
+    def test_import_requires_both_graph_arrays(self):
+        for graph in (
+            {},
+            {"nodes": []},
+            {"edges": []},
+            {"nodes": {}, "edges": []},
+            {"nodes": [], "edges": {}},
+        ):
+            with self.subTest(graph=graph):
+                self.assertFalse(self.graph.import_from_dict({"graph": graph}))
 
-        self.graph.clear()
-        result = self.graph.import_from_dict(test_data)
+    def test_failed_import_leaves_existing_graph_intact(self):
+        self.graph.add_node(self.node1)
+        self.graph.add_edge(self.edge1)
+        valid_node = {"id": "new", "kinds": []}
+        valid_edge = {"start": {"value": "a"}, "end": {"value": "b"}, "kind": "Related"}
+        before = self.graph.export_to_dict()
+        for bad_node in (
+            {},
+            [],
+            {"id": "n"},
+            {"id": "n", "kinds": None},
+            {"id": "n", "kinds": [], "properties": []},
+            {"id": "n", "kinds": [123]},
+        ):
+            with self.subTest(bad_node=bad_node):
+                payload = {"graph": {"nodes": [valid_node, bad_node], "edges": []}}
+                self.assertFalse(self.graph.import_from_dict(payload))
+                self.assertEqual(self.graph.export_to_dict(), before)
 
-        # Should still succeed but only import valid nodes
-        self.assertTrue(result)
-        self.assertEqual(len(self.graph.nodes), 1)  # Only one valid node imported
-
-    def test_import_from_dict_malformed_edge_data(self):
-        """Test importing graph with malformed edge data."""
-        test_data = {
-            "graph": {
-                "nodes": [
-                    {
-                        "id": "test_node1",
-                        "kinds": ["User"],
-                        "properties": {"name": "Test User 1"},
-                    }
-                ],
-                "edges": [
-                    {
-                        "kind": "OWNS",
-                        "start": {"value": "test_node1", "match_by": "id"},
-                        "end": {"value": "test_node2", "match_by": "id"},
-                    },
-                    {"invalid_key": "invalid_value"},  # Malformed edge
-                ],
-            }
-        }
-
-        self.graph.clear()
-        result = self.graph.import_from_dict(test_data)
-
-        # Should still succeed but only import valid edges
-        self.assertTrue(result)
-        self.assertEqual(len(self.graph.edges), 1)  # Only one valid edge imported
+        for bad_edge in (
+            {},
+            [],
+            dict(valid_edge, start=[]),
+            dict(valid_edge, properties="bad"),
+        ):
+            with self.subTest(bad_edge=bad_edge):
+                payload = {
+                    "graph": {"nodes": [valid_node], "edges": [valid_edge, bad_edge]},
+                    "metadata": {"source_kind": "NewSource"},
+                }
+                self.assertFalse(self.graph.import_from_dict(payload))
+                self.assertEqual(self.graph.export_to_dict(), before)
 
     def test_import_from_json_valid(self):
         """Test importing graph from valid JSON string."""
@@ -777,13 +772,14 @@ class TestOpenGraph(unittest.TestCase):
         # Import new data
         test_data = {
             "graph": {
+                "edges": [],
                 "nodes": [
                     {
                         "id": "new_node1",
                         "kinds": ["User"],
                         "properties": {"name": "New User 1"},
                     }
-                ]
+                ],
             }
         }
 
@@ -804,7 +800,10 @@ class TestOpenGraph(unittest.TestCase):
         self.graph.source_kind = "InitialSource"
 
         # Import with new source_kind
-        test_data = {"graph": {"nodes": []}, "metadata": {"source_kind": "NewSource"}}
+        test_data = {
+            "graph": {"nodes": [], "edges": []},
+            "metadata": {"source_kind": "NewSource"},
+        }
 
         result = self.graph.import_from_dict(test_data)
 
