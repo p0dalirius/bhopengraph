@@ -171,6 +171,19 @@ class TestNode(unittest.TestCase):
         self.assertEqual(errors, [])
         self.assertEqual(node.to_dict()["kinds"], [])
 
+    def test_validate_id_with_colon(self):
+        valid, errors = Node("source:n", ["Demo"]).validate()
+        self.assertFalse(valid)
+        self.assertIn("Node ID cannot contain a colon", errors)
+
+    def test_validate_reserved_kind_prefix(self):
+        for kind in ("tag_Demo", "TaG_Demo", "TAG_Demo"):
+            with self.subTest(kind=kind):
+                valid, errors = Node("n", [kind]).validate()
+                self.assertFalse(valid)
+                self.assertIn("reserved 'tag_' prefix", " ".join(errors))
+        self.assertEqual(Node("n", ["Demo_tag_"]).validate(), (True, []))
+
     def test_validate_one_kind(self):
         """Test validation with one kind."""
         node = Node("test_id", ["User"])

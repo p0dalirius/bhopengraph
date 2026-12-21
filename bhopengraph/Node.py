@@ -4,6 +4,7 @@
 # Author             : Remi Gascou (@podalirius_)
 # Date created       : 12 Aug 2025
 
+from bhopengraph.Edge import RESERVED_KIND_PREFIX
 from bhopengraph.Properties import Properties
 
 # https://bloodhound.specterops.io/opengraph/developer/nodes
@@ -247,6 +248,8 @@ class Node(object):
             errors.append("Node ID cannot be empty")
         elif not isinstance(self.id, str):
             errors.append("Node ID must be a string")
+        elif ":" in self.id:
+            errors.append("Node ID cannot contain a colon")
 
         # Validate kinds
         if not isinstance(self.kinds, list):
@@ -257,6 +260,10 @@ class Node(object):
             for i, kind in enumerate(self.kinds):
                 if not isinstance(kind, str):
                     errors.append(f"Kind at index {i} must be a string")
+                elif kind.lower().startswith(RESERVED_KIND_PREFIX):
+                    errors.append(
+                        f"Kind at index {i} must not use the reserved '{RESERVED_KIND_PREFIX}' prefix"
+                    )
 
         # Validate properties if they exist
         if self.properties is not None:
