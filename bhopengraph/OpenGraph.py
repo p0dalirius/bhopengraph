@@ -552,7 +552,7 @@ class OpenGraph(object):
             with open(filename, "r") as f:
                 data = json.load(f)
             return self.import_from_dict(data)
-        except (IOError, OSError, json.JSONDecodeError):
+        except (OSError, UnicodeDecodeError, json.JSONDecodeError):
             return False
 
     def import_from_dict(self, data: Dict) -> bool:
