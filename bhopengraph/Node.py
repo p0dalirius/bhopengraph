@@ -24,6 +24,7 @@ NODE_SCHEMA = {
         "properties": {
             "type": ["object", "null"],
             "description": "A key-value map of node attributes. Values must not be objects. If a value is an array, it must contain only primitive types (e.g., strings, numbers, booleans) and must be homogeneous (all items must be of the same type).",
+            "propertyNames": {"not": {"const": "objectid"}},
             "additionalProperties": {
                 "type": ["string", "number", "boolean", "array"],
                 "items": {"not": {"type": "object"}},
@@ -265,6 +266,10 @@ class Node(object):
             if not isinstance(self.properties, Properties):
                 errors.append("Properties must be a Properties instance")
             else:
+                if "objectid" in self.properties:
+                    errors.append(
+                        "Node properties cannot contain the reserved key 'objectid'"
+                    )
                 is_props_valid, prop_errors = self.properties.validate()
                 if not is_props_valid:
                     errors.extend(prop_errors)

@@ -228,6 +228,14 @@ class TestNode(unittest.TestCase):
         self.assertFalse(is_valid)
         self.assertTrue(any("invalid" in error for error in errors))
 
+    def test_validate_reserved_objectid(self):
+        node = Node("n", ["Demo"], Properties(objectid="n"))
+        valid, errors = node.validate()
+        self.assertFalse(valid)
+        self.assertIn("objectid", " ".join(errors))
+        node.remove_property("objectid")
+        self.assertEqual(node.validate(), (True, []))
+
     def test_validate_valid_node(self):
         """Test validation with completely valid node."""
         is_valid, errors = self.node.validate()

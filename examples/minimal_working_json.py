@@ -29,7 +29,6 @@ if __name__ == "__main__":
         properties=Properties(
             displayname="bob",
             property="a",
-            objectid="123",
             name="BOB"
         )
     )
@@ -40,7 +39,6 @@ if __name__ == "__main__":
         properties=Properties(
             displayname="alice",
             property="b",
-            objectid="234",
             name="ALICE"
         )
     )
