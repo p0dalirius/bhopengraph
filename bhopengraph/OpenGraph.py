@@ -31,7 +31,7 @@ class OpenGraph(object):
         Initialize an OpenGraph.
 
         Args:
-          - source_kind (str): Optional source kind for all nodes in the graph
+          - source_kind (str): Optional payload-wide source kind set in export metadata
         """
         self.nodes: Dict[str, Node] = {}
         self.edges: Dict[str, Edge] = {}
@@ -225,10 +225,6 @@ class OpenGraph(object):
         """
         if node.id in self.nodes:
             return False
-
-        # Add source_kind to node kinds if specified
-        if self.source_kind and self.source_kind not in node.kinds:
-            node.add_kind(self.source_kind)
 
         self.nodes[node.id] = node
         return True
@@ -559,6 +555,9 @@ class OpenGraph(object):
         """
         Load graph data from a dictionary (typically from JSON).
 
+        The imported payload replaces the current source kind. A payload
+        without a source kind clears it.
+
         Args:
           - data (Dict): Dictionary containing graph data
 
@@ -570,6 +569,9 @@ class OpenGraph(object):
                 return False
 
             graph_data = data["graph"]
+            metadata = data.get("metadata", {})
+            if not isinstance(metadata, dict):
+                return False
 
             # Load nodes
             if "nodes" in graph_data:
@@ -587,8 +589,7 @@ class OpenGraph(object):
                         self.edges[edge_key] = edge
 
             # Load metadata
-            if "metadata" in data and "source_kind" in data["metadata"]:
-                self.source_kind = data["metadata"]["source_kind"]
+            self.source_kind = metadata.get("source_kind")
 
             return True
         except (KeyError, TypeError, ValueError):
