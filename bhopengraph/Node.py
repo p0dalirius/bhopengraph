@@ -17,7 +17,7 @@ MAX_KINDS = 3
 
 NODE_SCHEMA = {
     "title": "Generic Ingest Node",
-    "description": "A node used in a generic graph ingestion system. Each node must have a unique identifier (`id`) and at least one kind describing its role or type. Nodes may also include a `properties` object containing custom attributes.",
+    "description": "A node used in a generic graph ingestion system. Each node must have a unique identifier (`id`) and an array of up to three kinds describing its role or type. Nodes may also include a `properties` object containing custom attributes.",
     "type": "object",
     "properties": {
         "id": {"type": "string"},
@@ -33,7 +33,7 @@ NODE_SCHEMA = {
             "type": ["array"],
             "items": {"type": "string"},
             "maxItems": 3,
-            "minItems": 1,
+            "minItems": 0,
             "description": "An array of kind labels for the node. The first element is treated as the node's primary kind and is used to determine which icon to display in the graph UI. This primary kind is only used for visual representation and has no semantic significance for data processing.",
         },
     },
@@ -251,8 +251,6 @@ class Node(object):
         # Validate kinds
         if not isinstance(self.kinds, list):
             errors.append("Kinds must be a list")
-        elif len(self.kinds) < 1:
-            errors.append("Node must have at least one kind")
         elif len(self.kinds) > MAX_KINDS:
             errors.append(f"Node can have at most {MAX_KINDS} kinds")
         else:
