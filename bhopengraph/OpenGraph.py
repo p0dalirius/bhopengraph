@@ -543,7 +543,7 @@ class OpenGraph(object):
         if include_metadata and self.source_kind:
             graph_data["metadata"] = {"source_kind": self.source_kind}
 
-        return json.dumps(graph_data, indent=indent)
+        return json.dumps(graph_data, indent=indent, allow_nan=False)
 
     def export_to_file(
         self, filename: str, include_metadata: bool = True, indent: None | int = None
@@ -563,7 +563,7 @@ class OpenGraph(object):
             with open(filename, "w") as f:
                 f.write(json_data)
             return True
-        except (IOError, OSError, TypeError):
+        except (OSError, TypeError, ValueError):
             return False
 
     def export_to_dict(self) -> Dict:

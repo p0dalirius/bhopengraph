@@ -334,9 +334,6 @@ class TestProperties(unittest.TestCase):
             -1e10,
             1e-10,
             -1e-10,
-            float("inf"),
-            float("-inf"),
-            float("nan"),
             True,
             False,
             [],
@@ -470,19 +467,6 @@ class TestProperties(unittest.TestCase):
         self.props.set_property("test", large_float)
         self.assertEqual(self.props.get_property("test"), large_float)
 
-        # Test with special float values
-        self.props.set_property("test", float("inf"))
-        self.assertEqual(self.props.get_property("test"), float("inf"))
-
-        self.props.set_property("test", float("-inf"))
-        self.assertEqual(self.props.get_property("test"), float("-inf"))
-
-        # Note: NaN comparison is tricky, so we test it separately
-        self.props.set_property("test", float("nan"))
-        self.assertTrue(
-            self.props.get_property("test") != self.props.get_property("test")
-        )  # NaN != NaN
-
         # Test with empty string
         self.props.set_property("test", "")
         self.assertEqual(self.props.get_property("test"), "")
@@ -525,6 +509,15 @@ class TestProperties(unittest.TestCase):
             f"Expected valid properties to pass validation, but got errors: {errors}",
         )
         self.assertEqual(errors, [])
+
+    def test_nonfinite_property_values(self):
+        for value in (float("nan"), float("inf"), float("-inf")):
+            with self.subTest(value=value):
+                for invalid in (value, [1.5, value]):
+                    self.assertFalse(self.props.is_valid_property_value(invalid))
+                    with self.assertRaises(ValueError):
+                        self.props.set_property("reading", invalid)
+        self.assertTrue(self.props.is_valid_property_value([1.5, 2]))
 
     def test_validate_invalid_properties(self):
         """Test validate method with invalid properties."""

@@ -379,6 +379,21 @@ class TestOpenGraph(unittest.TestCase):
         self.assertTrue(is_valid)
         self.assertEqual(errors, [])
 
+    def test_export_rejects_nonfinite_values_after_mutation(self):
+        readings = [1.5]
+        graph = OpenGraph()
+        graph.add_node(Node("n", ["Demo"], Properties(readings=readings)))
+        readings.append(float("nan"))
+        with self.assertRaises(ValueError):
+            graph.export_json()
+        with tempfile.TemporaryDirectory() as directory:
+            filename = os.path.join(directory, "payload.json")
+            with open(filename, "w") as stream:
+                stream.write("previous contents")
+            self.assertFalse(graph.export_to_file(filename))
+            with open(filename) as stream:
+                self.assertEqual(stream.read(), "previous contents")
+
     def test_export_json_with_metadata(self):
         """Test exporting graph to JSON with metadata."""
         self.graph.add_node(self.node1)
