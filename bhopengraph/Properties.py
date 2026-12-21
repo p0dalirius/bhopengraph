@@ -4,6 +4,8 @@
 # Author             : Remi Gascou (@podalirius_)
 # Date created       : 12 Aug 2025
 
+import math
+
 # https://bloodhound.specterops.io/opengraph/developer/nodes
 PROPERTIES_SCHEMA = {
     "type": ["object", "null"],
@@ -21,8 +23,8 @@ def primitive_category(value) -> str:
 
     The BloodHound OpenGraph schema recognizes three primitive categories for
     property values: "string", "number", and "boolean". This helper returns the
-    matching category, or an empty string when the value is None or not a
-    primitive (e.g. an object, list, or callable).
+    matching category, or an empty string for unsupported values, including
+    non-finite floats.
 
     Note: ``bool`` is checked before ``int`` because in Python ``bool`` is a
     subclass of ``int``; without this order ``True``/``False`` would be
@@ -38,7 +40,9 @@ def primitive_category(value) -> str:
     """
     if isinstance(value, bool):
         return "boolean"
-    if isinstance(value, (int, float)):
+    if isinstance(value, int):
+        return "number"
+    if isinstance(value, float) and math.isfinite(value):
         return "number"
     if isinstance(value, str):
         return "string"
